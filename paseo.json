@@ -1,0 +1,12 @@
+{
+  "scripts": {
+    "build&install": {
+      "type": "script",
+      "command": "bash scripts/install-macos.sh"
+    },
+    "build": {
+      "type": "service",
+      "command": "pnpm build"
+    }
+  }
+}

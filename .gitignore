@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build outputs and application bundles
+build/
+dist/
+target/
+*.app/
+*.dmg
+*.pkg
+
+# Debug artifacts, reports and caches
+artifacts/
+coverage/
+.cache/
+*.log
+*.tsbuildinfo
+
+# macOS and local editor files
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local credentials and environment overrides
+.pat
+.env
+.env.*
+!.env.example
+!.env.*.example

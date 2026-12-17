@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "pake-cli": "3.20.0"
+  },
+  "name": "pake-dots",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/patch-pake.mjs && pake --config pake.json --json",
+    "check": "node --check inject/dots.js && node --check inject/settings.js && node --check scripts/patch-pake.mjs"
+  }
+}

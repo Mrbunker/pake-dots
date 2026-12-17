@@ -1,0 +1,226 @@
+html.pake-dots-ai .xhs-ai-history-panel > .xhs-ai-history-list { min-height: 0; }
+
+.pake-dots-sidebar-settings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-height: 44px;
+  margin: 8px 12px 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--title, #272727);
+  font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.pake-dots-sidebar-settings .information-icon { flex-shrink: 0; fill: currentColor; }
+.pake-dots-sidebar-settings:hover { background: var(--fill1, #f2f2f2); }
+.pake-dots-sidebar-settings:focus-visible { outline: 2px solid #42bca8; outline-offset: 1px; }
+
+html.pake-dots-ai,
+html.pake-dots-ai body {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+}
+
+html.pake-dots-ai [data-pake-dots-shell] > :not([data-pake-dots-shell]):not([data-pake-dots-content]):not([data-pake-dots-portal]):not(#pake-top-dom):not(#pake-dots-settings),
+html.pake-dots-ai .side-bar,
+html.pake-dots-ai .header-container,
+html.pake-dots-ai .bottom-menu,
+html.pake-dots-ai .bottom-menu-ai,
+html.pake-dots-reference .side-bar,
+html.pake-dots-reference .header-container,
+html.pake-dots-reference .bottom-menu,
+html.pake-dots-reference .bottom-menu-ai {
+  display: none !important;
+}
+
+html.pake-dots-ai [data-pake-dots-shell],
+html.pake-dots-ai [data-pake-dots-content] {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.pake-dots-ai .xhs-ai-chat-page {
+  /* Keep the page out of a stacking context so the native body overlay (99)
+     stays below the mobile history panel (100). */
+  position: relative !important;
+  inset: auto !important;
+  height: 100dvh !important;
+  max-height: none !important;
+}
+
+html.pake-dots-ai .xhs-ai-chat-page-main,
+html.pake-dots-ai .xhs-ai-chat-page-content,
+html.pake-dots-ai .ai-chat-section-box,
+html.pake-dots-ai .ai-chat-welcome,
+html.pake-dots-ai .chat-container {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  margin-bottom: 0 !important;
+}
+
+html.pake-dots-ai .xhs-ai-chat-page-main,
+html.pake-dots-ai .xhs-ai-chat-page-content,
+html.pake-dots-ai .ai-chat-section-box,
+html.pake-dots-ai .chat-container {
+  padding-bottom: 0 !important;
+}
+
+html.pake-dots-ai [data-pake-dots-shell] {
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+/* Align the conversation title and its two left actions on the same 68px row. */
+html.pake-dots-ai .xhs-ai-history:not(.xhs-ai-history-expanded) > .xhs-ai-history-collapsed {
+  left: var(--pake-dots-header-actions-left, var(--pake-dots-content-gutter, 52px)) !important;
+  width: max-content !important;
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  height: 68px !important;
+  padding-top: 0 !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+}
+
+/* The expanded desktop control is teleported to body; center its 24px icon in the 68px header. */
+@media (min-width: 960px) {
+  html.pake-dots-ai .xhs-ai-fold-icon {
+    top: calc((68px - 24px) / 2) !important;
+  }
+}
+
+html.pake-dots-ai .xhs-chat-dock-content { padding-bottom: 8px !important; }
+html.pake-dots-ai .input-container::after {
+  height: min(calc(28px + 6px + var(--c3-line-height, 16px) + 16px), 100%) !important;
+}
+
+@media (max-width: 1191.98px) {
+  html.pake-dots-ai { --pake-dots-content-gutter: 24px; }
+  html.pake-dots-ai .chat-container .scroll-container,
+  html.pake-dots-ai .xhs-chat-dock-content,
+  html.pake-dots-ai .skeleton-container,
+  html.pake-dots-ai .history-scroll-mask,
+  html.pake-dots-ai .ai-chat-welcome__center {
+    padding-left: var(--pake-dots-content-gutter) !important;
+    padding-right: var(--pake-dots-content-gutter) !important;
+  }
+  html.pake-dots-ai .xhs-delete-dock__actions {
+    padding-left: calc(var(--pake-dots-content-gutter) + 16px) !important;
+    padding-right: calc(var(--pake-dots-content-gutter) + 16px) !important;
+  }
+  html.pake-dots-ai .ai-chat-welcome__input { min-width: 0 !important; }
+}
+
+@media (max-width: 640px) {
+  html.pake-dots-ai { --pake-dots-content-gutter: 12px; }
+}
+
+html.pake-dots-login,
+html.pake-dots-login body {
+  margin: 0 !important;
+  height: 100dvh !important;
+  overflow: hidden !important;
+}
+html.pake-dots-login [data-pake-dots-login-shell] > :not([data-pake-dots-login-shell]):not([data-pake-dots-login-root]):not(#pake-dots-settings) {
+  display: none !important;
+}
+html.pake-dots-login [data-pake-dots-login-shell] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.pake-dots-login .login-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  padding: 24px 16px !important;
+  box-sizing: border-box !important;
+  overflow: auto !important;
+  background: var(--color-background, #fff) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+html.pake-dots-login .login-modal .reds-mask,
+html.pake-dots-login .login-modal .modal-mask,
+html.pake-dots-login .login-modal .close-button,
+html.pake-dots-login .login-modal .button.close,
+html.pake-dots-login .login-modal .reds-modal-close,
+html.pake-dots-login .login-modal [aria-label="关闭"],
+html.pake-dots-login .login-modal [aria-label="Close"] {
+  display: none !important;
+}
+html.pake-dots-login .login-modal .reds-modal-content,
+html.pake-dots-login .login-modal .modal-content {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-height: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+}
+html.pake-dots-login .login-container {
+  flex-shrink: 0 !important;
+  width: min(800px, 100%) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  max-width: 100% !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+}
+html.pake-dots-login .login-container > .left,
+html.pake-dots-login .login-container > .right {
+  width: 50% !important;
+  min-width: 0 !important;
+}
+html.pake-dots-login .login-container .input-container { width: min(304px, 100%) !important; }
+html.pake-dots-login [data-pake-dots-login-promo] { display: none !important; }
+@media (max-width: 640px) {
+  html.pake-dots-login .login-modal { padding: 24px 16px !important; gap: 0 !important; }
+  html.pake-dots-login .login-container { flex-direction: column !important; align-items: center !important; }
+  html.pake-dots-login .login-container > .left,
+  html.pake-dots-login .login-container > .right { width: 100% !important; }
+  html.pake-dots-login .login-container > .right { border-left: 0 !important; padding-top: 24px !important; }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tw93/Pake/main/schema/pake.schema.json",
+  "url": "https://www.xiaohongshu.com/ai_chat",
+  "name": "Dots",
+  "title": "Dots",
+  "identifier": "com.pake.dots",
+  "width": 860,
+  "height": 680,
+  "minWidth": 400,
+  "minHeight": 320,
+  "hideTitleBar": false,
+  "icon": "assets/dots.png",
+  "activationShortcut": "Alt+Space",
+  "hideOnClose": true,
+  "restoreLastUrl": false,
+  "inject": ["inject/dots.css", "inject/settings.js", "inject/dots.js"],
+  "targets": "app"
+}
