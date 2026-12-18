@@ -1,0 +1,89 @@
+name: Build Dots
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS ARM64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            pake-target: app
+            artifact: Dots-macos-arm64
+            path: Dots-macos-arm64.zip
+          - platform: Windows x64
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            pake-target: x64
+            artifact: Dots-windows-x64
+            path: Dots.msi
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      CARGO_TERM_COLOR: always
+      PAKE_USE_CN_MIRROR: '0'
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check JavaScript
+        run: npm run check
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust dependencies and build outputs
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: node_modules/pake-cli/src-tauri -> target
+          key: ${{ matrix.target }}-${{ hashFiles('native/dots.rs', 'scripts/patch-pake.mjs') }}
+
+      - name: Build application
+        run: npm run build -- --targets "${{ matrix.pake-target }}"
+
+      - name: Package macOS application
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict Dots.app
+          ditto -c -k --sequesterRsrc --keepParent Dots.app Dots-macos-arm64.zip
+
+      - name: Upload application
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14

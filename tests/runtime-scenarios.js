@@ -5,7 +5,7 @@ async function runtimeScenarios() {
   async function fixture(language = 'zh', theme = 'light') {
     const frame = document.createElement('iframe'); frame.style.cssText = 'width:860px;height:680px'; document.body.append(frame);
     const win = frame.contentWindow, doc = win.document;
-    doc.open(); doc.write('<html><head></head><body><div id="global" data-logged="1"><div class="main-container"><div class="xhs-ai-chat-page"><div class="xhs-ai-history"><div class="xhs-ai-history-collapsed"><svg class="xhs-ai-history-icon-btn" role="button" aria-label="展开侧边栏" width="24" height="24"></svg><button class="xhs-ai-history-icon-btn" aria-label="新对话" title="新对话"></button></div><div class="xhs-ai-history-list">' + Array.from({length:300}, () => '<span class="xhs-ai-history-date-label">今天</span>').join('') + '</div></div><div class="xhs-ai-chat-page-main"><div class="chat-container"><div class="scroll-container"><p id="message">Draft</p></div><textarea name="aiSearchTextarea">draft text</textarea></div></div></div></div></div></body></html>'); doc.close();
+    doc.open(); doc.write('<html><head></head><body><div id="global" data-logged="1"><div class="main-container"><div class="xhs-ai-chat-page"><div class="xhs-ai-history"><div class="xhs-ai-history-collapsed"><div class="reds-tooltip-container"><div class="reds-tooltip__trigger"><svg class="xhs-ai-history-icon-btn" role="button" aria-label="展开侧边栏" width="24" height="24"></svg></div></div><button class="xhs-ai-history-icon-btn" aria-label="新对话" title="新对话"></button></div><div class="xhs-ai-history-list">' + Array.from({length:300}, () => '<span class="xhs-ai-history-date-label">今天</span>').join('') + '</div></div><div class="xhs-ai-chat-page-main"><div class="chat-container"><div class="scroll-container"><p id="message">Draft</p></div><textarea name="aiSearchTextarea">draft text</textarea></div></div></div></div></div></body></html>'); doc.close();
     const style = doc.createElement('style'); style.textContent = CSS_SOURCE; doc.head.append(style);
     const media = { matches: false, handlers: [], addEventListener(_, handler) { this.handlers.push(handler); }, change(dark) { this.matches = dark; this.handlers.forEach(handler => handler({matches:dark})); } };
     win.matchMedia = () => media;
@@ -26,7 +26,18 @@ async function runtimeScenarios() {
     return {win,doc,media,calls,reset,cleanup,counts:win.__runtimeCounts};
   }
   const f=await fixture(); f.reset();
-  check('Header controls keep original titles without injected SVG title',!f.doc.querySelector('.xhs-ai-history-collapsed svg title')&&!f.doc.querySelector('.xhs-ai-history-collapsed svg').hasAttribute('title')&&f.doc.querySelector('.xhs-ai-history-collapsed button').title==='新对话');
+  check('Both controls have native titles without duplicate SVG hint',f.doc.querySelector('.reds-tooltip__trigger').title==='展开侧边栏'&&f.doc.querySelector('.xhs-ai-history-collapsed button').title==='新对话'&&!f.doc.querySelector('.xhs-ai-history-collapsed svg title'));
+  const trigger=f.doc.querySelector('.reds-tooltip__trigger');let tooltips=0,clicks=0;
+  trigger.addEventListener('mouseenter',()=>tooltips++);
+  const button=f.doc.querySelector('.xhs-ai-history-collapsed button');button.onclick=()=>clicks++;
+  trigger.dispatchEvent(new f.win.MouseEvent('mouseenter'));
+  button.click();check('Site header tooltip is blocked while click still works',tooltips===0&&clicks===1);
+  const beforeHint=JSON.stringify([button.getBoundingClientRect().toJSON(),trigger.getBoundingClientRect().toJSON()]);
+  const svg=f.doc.querySelector('.xhs-ai-history-collapsed svg');const nativeTitle=f.doc.createElementNS(svg.namespaceURI,'title');nativeTitle.textContent='Old hint';svg.append(nativeTitle);button.title='New hint';await pause();
+  check('Rerender restores native titles without duplicate SVG hint',!svg.querySelector('title')&&button.title==='新对话'&&trigger.title==='展开侧边栏');
+  check('Native title changes leave control positions unchanged',beforeHint===JSON.stringify([button.getBoundingClientRect().toJSON(),trigger.getBoundingClientRect().toJSON()]));
+  const outside=f.doc.createElement('div');outside.className='reds-tooltip__trigger';outside.title='Other feature';f.doc.body.append(outside);outside.addEventListener('mouseenter',()=>tooltips++);outside.dispatchEvent(new f.win.MouseEvent('mouseenter'));
+  check('Other tooltip controls remain unchanged',tooltips===1&&outside.title==='Other feature');outside.remove();await pause();f.reset();
   let writes=0;
   const observer=new f.win.MutationObserver(records=>writes+=records.length);
   observer.observe(f.doc.body,{attributes:true,subtree:true,attributeFilter:['data-pake-dots-shell','data-pake-dots-content','data-pake-dots-portal']});
@@ -44,12 +55,17 @@ async function runtimeScenarios() {
   check('Pointer interaction cancels delayed activation focus',f.doc.activeElement!==f.doc.querySelector('textarea'));
   f.cleanup();
 
-  const en=await fixture('en');check('Existing English labels translate',en.doc.querySelector('.xhs-ai-history-date-label').textContent==='Today');en.reset();
+  const en=await fixture('en');check('Native titles follow English',en.doc.querySelector('.reds-tooltip__trigger').title==='Show Sidebar'&&en.doc.querySelector('.xhs-ai-history-collapsed button').title==='New Conversation');check('Existing English labels translate',en.doc.querySelector('.xhs-ai-history-date-label').textContent==='Today');en.reset();
   const label=en.doc.createElement('span');label.className='xhs-ai-history-date-label';label.textContent='昨天';en.doc.querySelector('.xhs-ai-history-list').append(label);await pause();await pause();
   check('New English label translates without full scan',label.textContent==='Yesterday'&&en.counts.sync===0&&en.counts.fullTranslations===0,{...en.counts});
   label.textContent='今天';await pause();await pause();check('Replaced label text translates without full scan',label.textContent==='Today'&&en.counts.sync===0);
   en.win.__pakeDotsSettings.open();en.doc.querySelector('#pake-dots-settings').shadowRoot.querySelector('[data-language="zh"]').click();await pause();
+  check('Native titles restore Chinese',en.doc.querySelector('.reds-tooltip__trigger').title==='展开侧边栏'&&en.doc.querySelector('.xhs-ai-history-collapsed button').title==='新对话');
   check('Switching back restores all labels',Array.from(en.doc.querySelectorAll('.xhs-ai-history-date-label')).every(element=>element.textContent==='今天'));
+  const root=en.doc.querySelector('.xhs-ai-history-collapsed'),icon=root.querySelector('svg');
+  root.prepend(icon);root.querySelector('.reds-tooltip-container').remove();
+  const noWrapperRect=JSON.stringify(icon.getBoundingClientRect().toJSON());await pause();
+  check('SVG-only site variant has a native hint without position changes',icon.querySelector(':scope > title')?.textContent==='展开侧边栏'&&JSON.stringify(icon.getBoundingClientRect().toJSON())===noWrapperRect);
   en.cleanup();
 
   const t=await fixture('zh','light');t.reset();for(let i=0;i<20;i++)t.media.change(i%2===0);await pause();

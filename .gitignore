@@ -9,6 +9,9 @@ target/
 *.app/
 *.dmg
 *.pkg
+*.msi
+/Dots*.exe
+/Dots-macos-*.zip
 
 # Debug artifacts, reports and caches
 artifacts/

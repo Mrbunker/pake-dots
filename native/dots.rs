@@ -148,20 +148,6 @@ fn show_about(app: &AppHandle) {
     });
 }
 
-#[cfg(target_os = "macos")]
-fn apply_dock_icon(app: &AppHandle) {
-    let Ok(resources) = app.path().resource_dir() else { return };
-    let path = resources.join("dots.icns");
-    let _ = app.run_on_main_thread(move || {
-        use objc2::{AllocAnyThread, MainThreadMarker};
-        use objc2_app_kit::{NSApplication, NSImage};
-        use objc2_foundation::NSString;
-        let Some(mtm) = MainThreadMarker::new() else { return };
-        let Some(image) = NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(&path.to_string_lossy())) else { return };
-        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&image)); }
-    });
-}
-
 pub fn action(app: &AppHandle, action: &str) {
     if action == "about" {
         #[cfg(target_os = "macos")]
@@ -174,7 +160,15 @@ pub fn action(app: &AppHandle, action: &str) {
         let _ = app.show();
         crate::app::window::show_all_app_windows(app, false);
         #[cfg(target_os = "macos")]
-        apply_dock_icon(app);
+        let _ = app.run_on_main_thread(|| {
+            use objc2::MainThreadMarker;
+            use objc2_app_kit::NSApplication;
+            if let Some(mtm) = MainThreadMarker::new() {
+                // Accessory applications need explicit activation after showing.
+                #[allow(deprecated)]
+                NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+            }
+        });
         if let Some(window) = app.get_webview_window("pake") {
             if window.url().ok().is_some_and(|url| !matches!(url.path(), "/ai_chat" | "/ai_chat_tab")) {
                 if window.eval("if (window.__pakeDotsAction) { window.__pakeDotsAction('activation'); } else { location.replace('https://www.xiaohongshu.com/ai_chat'); }").is_err() {
@@ -247,7 +241,8 @@ pub fn install(app: &AppHandle, revealed: Arc<AtomicBool>) -> tauri::Result<()> 
     if let Err(error) = register_activation(app, &shortcuts.activation) { eprintln!("[Dots] {error}"); }
     #[cfg(target_os = "macos")]
     {
-        apply_dock_icon(app);
+        // An accessory app keeps windows and menus while staying out of the Dock.
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory)?;
         localize_menu(app, load_preferences(app).language == "en");
     }
     Ok(())

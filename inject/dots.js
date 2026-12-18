@@ -6,10 +6,12 @@
   const isAiPage = () => location.hostname === 'www.xiaohongshu.com'
     && /^\/ai_chat(?:_tab)?(?:\/|$)/.test(location.pathname);
   let pendingUntil = 0;
+  let followNewChatRender = false;
   let retryTimer;
   let frame;
   let actionTimer;
   let activationTimer, translationFrame;
+  let sidebarSelectionTimer;
   const translationRoots = new Set();
   const markedShells = new Set();
   const markedPortals = new Set();
@@ -20,6 +22,45 @@
   let loginIntent = false;
   let loginRedirectRequested = false;
   let headerFrame, headerContent, headerParent;
+  let headerHoverRoot;
+  const headerHoverObserver = typeof MutationObserver === 'function'
+    ? new MutationObserver(() => ensureHeaderTitles(headerHoverRoot)) : null;
+
+  function ensureHeaderTitles(root) {
+    if (!root) return;
+    const english = window.__pakeDotsSettings?.preferences().language === 'en';
+    const sidebar = root.querySelector('svg.xhs-ai-history-icon-btn[role="button"]');
+    const trigger = sidebar?.closest('.reds-tooltip__trigger');
+    const newChat = root.querySelector('button.xhs-ai-history-icon-btn');
+    for (const [element, label] of [
+      [trigger ?? sidebar, english ? 'Show Sidebar' : '展开侧边栏'],
+      [newChat, english ? 'New Conversation' : '新对话'],
+    ]) {
+      if (element && element.getAttribute('title') !== label) element.setAttribute('title', label);
+    }
+    // Use the existing HTML trigger, avoiding a second SVG hint or new wrapper.
+    if (trigger && sidebar) {
+      if (sidebar.hasAttribute('title')) sidebar.removeAttribute('title');
+      sidebar.querySelectorAll(':scope > title').forEach(element => element.remove());
+    } else if (sidebar) {
+      // The site's noTooltip variant renders the SVG without an HTML trigger.
+      const label = english ? 'Show Sidebar' : '展开侧边栏';
+      let title = sidebar.querySelector(':scope > title');
+      if (!title) { title = document.createElementNS(sidebar.namespaceURI, 'title'); sidebar.prepend(title); }
+      if (title.textContent !== label) title.textContent = label;
+    }
+  }
+
+  function syncHeaderHover() {
+    const root = document.querySelector('.xhs-ai-history-collapsed');
+    if (root !== headerHoverRoot) {
+      headerHoverObserver?.disconnect(); headerHoverRoot = root;
+      if (root) headerHoverObserver?.observe(root, {
+        attributes: true, attributeFilter: ['title'], childList: true, subtree: true,
+      });
+    }
+    ensureHeaderTitles(root);
+  }
   function scheduleHeaderActions() {
     if (!headerFrame) headerFrame = requestAnimationFrame(() => { headerFrame = undefined; syncHeaderActions(); });
   }
@@ -43,6 +84,7 @@
 
   function cancelPendingFocus() {
     pendingUntil = 0;
+    followNewChatRender = false;
     clearTimeout(retryTimer); clearTimeout(activationTimer);
   }
 
@@ -149,7 +191,8 @@
       guardedLoginRoots.add(login);
     }
     for (const element of login.querySelectorAll('*')) {
-      if (element.children.length || element.textContent.trim() !== '登录后推荐更懂你的笔记') continue;
+      if (element.textContent.trim() !== '登录后推荐更懂你的笔记' || element.matches('.login-container')
+        || element.querySelector('input, button, canvas, img, .qrcode, .code-area, [role="button"]')) continue;
       let banner = element;
       while (banner.parentElement && banner.parentElement !== login
         && !banner.parentElement.matches('.login-container')
@@ -222,7 +265,7 @@
       const input = Array.from(main.querySelectorAll(selector))
         .find(el => !el.disabled && !el.readOnly && visible(el));
       if (!input) continue;
-      input.focus({ preventScroll: true });
+      if (document.activeElement !== input) input.focus({ preventScroll: true });
       if (document.activeElement !== input) continue;
       // Preserve existing draft text and caret; focus must never clear a draft.
       return true;
@@ -237,11 +280,12 @@
     document.documentElement.classList.toggle('pake-dots-ai', ai);
     document.documentElement.classList.toggle('pake-dots-reference', referenceOpen);
     syncHeaderActions();
+    syncHeaderHover();
     syncSettingsButton(ai);
     window.__pakeDotsSettings?.translatePage?.();
     syncLoginRetry();
     syncLogin();
-    if (pendingUntil > Date.now() && focusInput()) {
+    if (pendingUntil > Date.now() && focusInput() && !followNewChatRender) {
       pendingUntil = 0;
       clearTimeout(retryTimer);
     }
@@ -249,12 +293,13 @@
 
   function retryFocus() {
     clearTimeout(retryTimer);
-    if (pendingUntil > Date.now() && focusInput()) { pendingUntil = 0; return; }
+    if (pendingUntil > Date.now() && focusInput() && !followNewChatRender) { pendingUntil = 0; return; }
     if (pendingUntil > Date.now()) retryTimer = setTimeout(retryFocus, 150);
   }
 
-  window.__pakeDotsFocus = () => {
+  window.__pakeDotsFocus = (options = {}) => {
     if (!isAiPage()) return false;
+    followNewChatRender = options.followNewChatRender === true;
     pendingUntil = Date.now() + 8000;
     retryFocus();
     return pendingUntil === 0;
@@ -267,8 +312,32 @@
     return true;
   }
 
+  function floatingSidebarOverlay(panel) {
+    const overlay = Array.from(document.querySelectorAll('.xhs-ai-history-overlay')).find(visible);
+    const panels = panel ? [panel] : Array.from(document.querySelectorAll('.xhs-ai-history-panel'));
+    const floating = panels.some(element => visible(element) && ['fixed', 'absolute'].includes(getComputedStyle(element).position));
+    return overlay && floating ? overlay : null;
+  }
+
+  function closeFloatingSidebar() {
+    const overlay = floatingSidebarOverlay();
+    if (!overlay) return;
+    // Dismiss the actual drawer through its own mask; keep docked history untouched.
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  }
+
+  function finishSidebarSelection(newChat) {
+    clearTimeout(sidebarSelectionTimer);
+    // Let the original conversation handler finish before dismissing its drawer.
+    sidebarSelectionTimer = setTimeout(() => {
+      sidebarSelectionTimer = undefined;
+      closeFloatingSidebar();
+      if (newChat && document.hasFocus()) window.__pakeDotsFocus({ followNewChatRender: true });
+    }, 0);
+  }
+
   window.__pakeDotsAction = action => {
-    clearTimeout(activationTimer);
+    cancelPendingFocus();
     if (action === 'settings') { window.__pakeDotsSettings?.open(); return; }
     if (action === 'activation') {
       window.__pakeDotsSettings?.close({ restoreFocus: false });
@@ -279,9 +348,9 @@
       clearTimeout(actionTimer);
       pendingUntil = 0;
       // Ask the website to close its own UI so its internal state stays consistent.
-      for (const selector of ['.xhs-chat-search [aria-label="关闭"]', '.ai-image-viewer-close', '.xhs-ai-chat-page-right [aria-label="关闭"]', '.xhs-ai-history-overlay, .xhs-ai-fold-icon [role="button"], .xhs-ai-history [aria-label="收起侧边栏"], .xhs-ai-history [aria-label="Hide Sidebar"]']) click(selector);
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
-      activationTimer = setTimeout(() => { click('.xhs-ai-history-overlay, .xhs-ai-fold-icon [role="button"], .xhs-ai-history [aria-label="收起侧边栏"], .xhs-ai-history [aria-label="Hide Sidebar"]'); window.__pakeDotsFocus(); }, 80);
+      for (const selector of ['.xhs-chat-search [aria-label="关闭"]', '.ai-image-viewer-close', '.xhs-ai-chat-page-right [aria-label="关闭"]', '.note-detail-mask .close-box', '.xhs-ai-note-modal [aria-label="关闭"]']) click(selector);
+      closeFloatingSidebar();
+      activationTimer = setTimeout(() => { closeFloatingSidebar(); window.__pakeDotsFocus(); }, 80);
       return;
     }
     if (!isAiPage()) { window.__pakeDotsOpenAi(); return; }
@@ -292,8 +361,11 @@
       return;
     }
     if (action === 'newChat') {
-      click('.xhs-ai-history [aria-label="新对话"], .xhs-ai-history [title="新对话"], .xhs-ai-history [aria-label="New Conversation"], .xhs-ai-history [title="New Conversation"], .xhs-ai-history-text-new');
-      window.__pakeDotsFocus(); return;
+      const selected = click('.xhs-ai-history [aria-label="新对话"], .xhs-ai-history [title="新对话"], .xhs-ai-history [aria-label="New Conversation"], .xhs-ai-history [title="New Conversation"], .xhs-ai-history-text-new');
+      if (selected && floatingSidebarOverlay()) finishSidebarSelection(true);
+      // The old composer may still exist while the site renders the new conversation.
+      // Keep the bounded focus request alive across those replacements.
+      window.__pakeDotsFocus({ followNewChatRender: true }); return;
     }
     if (action === 'search') {
       pendingUntil = 0;
@@ -347,6 +419,23 @@
       else cancelPendingFocus();
     });
     window.addEventListener('blur', cancelPendingFocus);
+    document.addEventListener('click', event => {
+      if (!isAiPage() || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const panel = target?.closest('.xhs-ai-history-panel');
+      if (!panel || !floatingSidebarOverlay(panel)) return;
+      if (target.closest('.xhs-ai-history-item-more, .xhs-ai-history-dropdown, .pake-dots-sidebar-settings, .xhs-ai-history-search, input, select, textarea, [contenteditable], [role="checkbox"], [role="menu"]')) return;
+      const newChat = !!target.closest('.xhs-ai-history-new-chat, .xhs-ai-history-text-new, .xhs-ai-history-icon-btn[aria-label="新对话"], .xhs-ai-history-icon-btn[aria-label="New Conversation"]');
+      if (newChat || target.closest('.xhs-ai-history-item, .xhs-ai-history-inner-chat')) finishSidebarSelection(newChat);
+    }, true);
+    // Keep one native hint per button instead of overlaying the site's popup.
+    document.addEventListener('mouseenter', event => {
+      const target = event.target instanceof Element ? event.target : null;
+      const root = target?.closest('.xhs-ai-history-collapsed');
+      if (!root) return;
+      ensureHeaderTitles(root);
+      event.stopImmediatePropagation();
+    }, true);
     // Keep the native login widgets active while disabling the site's modal dismissal.
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && document.documentElement.classList.contains('pake-dots-login')) {
@@ -370,7 +459,7 @@
       const action = Object.entries(window.__pakeDotsSettings?.shortcuts() ?? {}).find(([, shortcut]) => shortcut === value)?.[0];
       if (action) {
         event.preventDefault(); event.stopImmediatePropagation(); window.__pakeDotsAction(action);
-      } else pendingUntil = 0;
+      } else cancelPendingFocus();
     }, true);
     window.addEventListener('popstate', sync);
     window.__pakeDotsFocus();
