@@ -194,6 +194,46 @@ fn open_ai(app: &AppHandle) -> Result<(), String> {
 pub fn dots_open_ai(app: AppHandle) -> Result<(), String> { open_ai(&app) }
 
 #[tauri::command]
+pub async fn dots_render_screenshot(app: AppHandle, window: tauri::WebviewWindow, html: String, width: f64, height: f64, scale: f64) -> Result<String, String> {
+    let url = window.url().map_err(|e| e.to_string())?;
+    if window.label() != "pake" || url.host_str() != Some("www.xiaohongshu.com") || !matches!(url.path(), "/ai_chat" | "/ai_chat_tab") {
+        return Err("Screenshot is only available in an AI conversation".into());
+    }
+    #[cfg(target_os = "macos")]
+    return super::screenshot::render(app, window, html, width, height, scale).await;
+    #[cfg(not(target_os = "macos"))]
+    { let _ = (app, html, width, height, scale); Err("Native snapshots require macOS".into()) }
+}
+
+#[tauri::command]
+pub async fn dots_copy_screenshot(window: tauri::WebviewWindow, png: String) -> Result<(), String> {
+    use base64::Engine;
+    let url = window.url().map_err(|e| e.to_string())?;
+    if window.label() != "pake" || url.host_str() != Some("www.xiaohongshu.com")
+        || !matches!(url.path(), "/ai_chat" | "/ai_chat_tab") {
+        return Err("Screenshot is only available in an AI conversation".into());
+    }
+    if png.len() > 24 * 1024 * 1024 { return Err("Screenshot is too large".into()); }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(png).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || copy_screenshot_png(&bytes))
+        .await.map_err(|e| e.to_string())?
+}
+
+fn copy_screenshot_png(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" { return Err("Invalid PNG image".into()); }
+    let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+    let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+    if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 24_000_000 {
+        return Err("Screenshot is too large".into());
+    }
+    let image = tauri::image::Image::from_bytes(bytes).map_err(|e| e.to_string())?;
+    arboard::Clipboard::new().map_err(|e| e.to_string())?.set_image(arboard::ImageData {
+        width: image.width() as usize, height: image.height() as usize,
+        bytes: std::borrow::Cow::Borrowed(image.rgba()),
+    }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn dots_logout(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window("pake").ok_or("Dots window is unavailable")?;
     #[cfg(target_os = "macos")]
@@ -338,5 +378,24 @@ mod tests {
     fn rejects_duplicates_and_reserved_keys() {
         let mut s = Shortcuts::default(); s.search = s.sidebar.clone(); assert!(s.validate().is_err());
         s.search = "Super+Q".into(); assert!(s.validate().is_err());
+    }
+    #[test]
+    fn screenshot_rejects_invalid_and_oversized_png() {
+        assert!(copy_screenshot_png(b"not a PNG").is_err());
+        let mut header = vec![0; 24]; header[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+        header[16..20].copy_from_slice(&10_000_u32.to_be_bytes());
+        header[20..24].copy_from_slice(&10_000_u32.to_be_bytes());
+        assert!(copy_screenshot_png(&header).is_err());
+    }
+    #[test]
+    #[ignore = "Writes a generated screenshot to the system clipboard"]
+    fn screenshot_system_clipboard_roundtrip() {
+        let path = std::env::var("DOTS_SCREENSHOT_TEST_PNG").expect("Set DOTS_SCREENSHOT_TEST_PNG");
+        let png = fs::read(path).unwrap();
+        let expected = tauri::image::Image::from_bytes(&png).unwrap();
+        copy_screenshot_png(&png).unwrap();
+        let actual = arboard::Clipboard::new().unwrap().get_image().unwrap();
+        assert_eq!((actual.width, actual.height), (expected.width() as usize, expected.height() as usize));
+        assert_eq!(actual.bytes.as_ref(), expected.rgba());
     }
 }

@@ -5,6 +5,11 @@ const root = path.resolve('node_modules/pake-cli');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version;
 if (version !== '3.20.0') throw new Error(`Expected Pake 3.20.0, got ${version}`);
 const src = path.join(root, 'src-tauri');
+// Package the pinned renderer locally so screenshots also work offline.
+fs.mkdirSync('inject/vendor', { recursive: true });
+fs.writeFileSync('inject/vendor/html2canvas.js', '(function () { const module = { exports: {} }; const exports = module.exports;\n'
+  + fs.readFileSync('node_modules/html2canvas/dist/html2canvas.min.js', 'utf8')
+  + '\nwindow.__pakeDotsHtml2Canvas = module.exports; })();\n');
 function edit(file, callback) {
   const location = path.join(src, file);
   fs.writeFileSync(location, callback(fs.readFileSync(location, 'utf8')));
@@ -15,7 +20,11 @@ function once(source, original, replacement, marker) {
   return source.replace(original, replacement);
 }
 fs.copyFileSync('native/dots.rs', path.join(src, 'src/app/dots.rs'));
+fs.copyFileSync('native/screenshot.rs', path.join(src, 'src/app/screenshot.rs'));
+edit('Cargo.toml', s => once(s, '[dependencies]', '[dependencies]\narboard = "=3.6.1"', 'arboard = "=3.6.1"'));
 edit('Cargo.toml', s => once(s, '"NSDockTile",', '"NSDockTile", "NSImage",', '"NSDockTile", "NSImage",'));
+edit('Cargo.toml', s => once(s, '"NSDockTile", "NSImage",', '"NSDockTile", "NSImage", "NSBitmapImageRep",', '"NSBitmapImageRep",'));
+edit('Cargo.toml', s => once(s, '"WKWebViewConfiguration",', '"WKWebViewConfiguration", "WKSnapshotConfiguration",', '"WKSnapshotConfiguration",'));
 // Remove the earlier Dots overlay customization from an already patched Pake.
 edit('src/app/window.rs', s => s.replace('\n        if window_config.hide_title_bar { window_builder = window_builder.hidden_title(true); }', ''));
 // Dots settings already own theme selection and native appearance updates.
@@ -25,6 +34,7 @@ edit('src/app/window.rs', s => s.replace(
   '.initialization_script(include_str!("../inject/style.js"));',
 ));
 edit('src/app/mod.rs', s => once(s, 'pub mod config;', 'pub mod config;\npub mod dots;', 'pub mod dots;'));
+edit('src/app/mod.rs', s => once(s, 'pub mod dots;', 'pub mod dots;\n#[cfg(target_os = "macos")]\npub mod screenshot;', 'pub mod screenshot;'));
 edit('src/app/setup.rs', s => {
   const start = s.indexOf('pub fn set_global_shortcut(');
   if (start < 0) throw new Error('Pake shortcut setup changed');
@@ -49,17 +59,21 @@ edit('src/lib.rs', s => once(s,
 edit('src/lib.rs', s => once(s, 'app::dots::dots_get_shortcuts,', 'app::dots::dots_get_shortcuts,\n            app::dots::dots_get_preferences,\n            app::dots::dots_set_preferences,', 'app::dots::dots_get_preferences,'));
 edit('src/lib.rs', s => once(s, 'app::dots::dots_get_shortcuts,', 'app::dots::dots_get_shortcuts,\n            app::dots::dots_open_ai,', 'app::dots::dots_open_ai,'));
 edit('src/lib.rs', s => once(s, 'app::dots::dots_get_shortcuts,', 'app::dots::dots_get_shortcuts,\n            app::dots::dots_logout,', 'app::dots::dots_logout,'));
+edit('src/lib.rs', s => once(s, 'app::dots::dots_get_shortcuts,', 'app::dots::dots_get_shortcuts,\n            app::dots::dots_copy_screenshot,', 'app::dots::dots_copy_screenshot,'));
+edit('src/lib.rs', s => once(s, 'app::dots::dots_get_shortcuts,', 'app::dots::dots_get_shortcuts,\n            app::dots::dots_render_screenshot,', 'app::dots::dots_render_screenshot,'));
 edit('build.rs', s => once(s, '.commands(&[', '.commands(&[\n            "dots_get_shortcuts",\n            "dots_set_shortcuts",', '"dots_get_shortcuts",'));
 edit('build.rs', s => once(s, '"dots_get_shortcuts",', '"dots_get_shortcuts",\n            "dots_get_preferences",\n            "dots_set_preferences",', '"dots_get_preferences",'));
 edit('build.rs', s => once(s, '"dots_get_shortcuts",', '"dots_get_shortcuts",\n            "dots_open_ai",', '"dots_open_ai",'));
 edit('build.rs', s => once(s, '"dots_get_shortcuts",', '"dots_get_shortcuts",\n            "dots_logout",', '"dots_logout",'));
+edit('build.rs', s => once(s, '"dots_get_shortcuts",', '"dots_get_shortcuts",\n            "dots_copy_screenshot",', '"dots_copy_screenshot",'));
+edit('build.rs', s => once(s, '"dots_get_shortcuts",', '"dots_get_shortcuts",\n            "dots_render_screenshot",', '"dots_render_screenshot",'));
 // Give Dots' command manifest its own build script so cached Pake permissions
 // cannot hide newly added native commands.
 edit('Cargo.toml', s => once(s, '[package]', '[package]\nbuild = "dots-build.rs"', 'build = "dots-build.rs"'));
 fs.copyFileSync(path.join(src, 'build.rs'), path.join(src, 'dots-build.rs'));
 edit('capabilities/default.json', s => {
   const value = JSON.parse(s);
-  for (const permission of ['allow-dots-get-shortcuts', 'allow-dots-set-shortcuts', 'allow-dots-get-preferences', 'allow-dots-set-preferences', 'allow-dots-open-ai', 'allow-dots-logout']) {
+  for (const permission of ['allow-dots-get-shortcuts', 'allow-dots-set-shortcuts', 'allow-dots-get-preferences', 'allow-dots-set-preferences', 'allow-dots-open-ai', 'allow-dots-logout', 'allow-dots-copy-screenshot', 'allow-dots-render-screenshot']) {
     if (!value.permissions.includes(permission)) value.permissions.push(permission);
   }
   return JSON.stringify(value, null, 2) + '\n';

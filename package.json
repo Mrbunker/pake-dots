@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "html2canvas": "1.4.1",
     "pake-cli": "3.20.0"
   },
   "name": "pake-dots",
@@ -7,6 +8,6 @@
   "private": true,
   "scripts": {
     "build": "node scripts/patch-pake.mjs && pake --config pake.json --json",
-    "check": "node --check inject/dots.js && node --check inject/settings.js && node --check scripts/patch-pake.mjs"
+    "check": "node --check inject/dots.js && node --check inject/settings.js && node --check inject/screenshot.js && node --check scripts/patch-pake.mjs"
   }
 }

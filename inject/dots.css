@@ -1,5 +1,22 @@
 html.pake-dots-ai .xhs-ai-history-panel > .xhs-ai-history-list { min-height: 0; }
 
+.pake-dots-screenshot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; flex-shrink: 0; box-sizing: border-box;
+  border: 0; border-radius: 10px; background: transparent;
+  cursor: pointer; vertical-align: middle;
+}
+.pake-dots-screenshot:hover { background: var(--bg1, #f2f2f2); }
+.pake-dots-screenshot:focus-visible { outline: 2px solid #42bca8; }
+.pake-dots-screenshot:disabled { opacity: .45; cursor: wait; }
+#pake-dots-screenshot-status {
+  position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+  z-index: 2147483647; max-width: calc(100vw - 32px); padding: 10px 16px;
+  border-radius: 10px; background: #272727; color: #fff;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  pointer-events: none;
+}
+
 .pake-dots-sidebar-settings {
   display: flex;
   align-items: center;

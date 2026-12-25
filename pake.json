@@ -13,6 +13,6 @@
   "activationShortcut": "Alt+Space",
   "hideOnClose": true,
   "restoreLastUrl": false,
-  "inject": ["inject/dots.css", "inject/settings.js", "inject/dots.js"],
+  "inject": ["inject/dots.css", "inject/settings.js", "inject/dots.js", "inject/vendor/html2canvas.js", "inject/screenshot.js"],
   "targets": "app"
 }
